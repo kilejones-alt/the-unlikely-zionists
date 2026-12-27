@@ -26,6 +26,7 @@ const pause = ms => new Promise(r=>setTimeout(r,ms));
    await page.goto(base+'/',{waitUntil:'domcontentloaded',timeout:45000});
    await page.locator('#story-deck').scrollIntoViewIfNeeded({timeout:20000});
    await page.waitForTimeout(450);
+   console.log('Capture URL:',v.name,page.url());
    await page.screenshot({path:path.join(output,v.name+'-story-cards.png')});
    const firstCard=await page.locator('.story-card.is-active').count();
    if(!firstCard)record('error',v.name,{reason:'No active story card'});
@@ -69,10 +70,15 @@ const pause = ms => new Promise(r=>setTimeout(r,ms));
    }
    for(const section of ['community','resources','submit']){
     try{
-      await page.locator('#'+section).scrollIntoViewIfNeeded();
+      const target=page.locator(section==='resources' ? '#resources, #sources-and-resources' : '#'+section);
+      if(section==='resources' && await target.evaluate(el=>el.matches('details'))){
+        if(!await target.evaluate(el=>el.open))await target.locator('summary').click();
+        await target.locator('a[href]').first().waitFor({state:'visible'});
+      }
+      await target.scrollIntoViewIfNeeded();
       await page.waitForTimeout(100);
       await page.screenshot({path:path.join(output,v.name+'-'+section+'.png')});
-      const rect=await page.locator('#'+section).boundingBox();
+      const rect=await target.boundingBox();
       record('section',v.name+'-'+section,{rect});
     }catch(e){record('error',v.name+'-'+section,{reason:String(e).slice(0,300)})}
    }
